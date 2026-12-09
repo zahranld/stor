@@ -697,6 +697,7 @@
         <div class="field"><label>ابحث بالكود أو الفرع أو اسم الموظف</label><input type="text" id="detailSearch" placeholder="كود موظف (1234) أو فرع (سموحة) أو اسم موظف"></div>
         <div class="field"><label>المنطقة</label><select id="detailRegionSel"><option value="">كل المناطق</option><option value="القاهرة">القاهرة</option><option value="الإسكندرية">الإسكندرية</option></select></div>
         <div class="field"><label>أو اختر فرع</label><select id="detailBranchSel"><option value="">— اختر فرع —</option></select></div>
+        <div class="field"><label>صفة المقيّم</label><select id="detailRoleSel"><option value="">كل الجهات</option><option>مشرف الكاشير</option><option>مدير الفرع</option><option>التدريب والتطوير</option><option>قطاع الأفراد والثقافة</option></select></div>
         <button class="btn btn-outline" id="detailCompanyBtn" type="button">📊 تحليل شامل لكل الفروع</button>
       </div>
       <div id="detailRegionNote" class="page-sub" style="margin:10px 0 0;font-size:12px;"></div>
@@ -2334,6 +2335,39 @@ function renderDetailAnalysis(){
   render(`<div class="card"><div class="empty-state"><b>مفيش نتيجة</b><span>تأكد من كود الموظف أو اسم الفرع أو اسم الموظف.</span></div></div>`);
 }
 
+/* ---- تكرار التقييم شهريًا حسب صفة المقيّم (موظف / فرع / منطقة / الشركة) ---- */
+function evalFreqCard(emps, ctx, showMatrix){
+  const sel = document.getElementById('detailRoleSel'); const role = sel ? sel.value : '';
+  const roles = role ? [role] : EVAL_ROLES;
+  const evsAll = emps.flatMap(e=> ctx.evByEmp[e.id] || []);
+  const months = [...new Set(evsAll.map(v=>monthKeyFromDate(v.weekStart)))].sort();
+  if(!months.length) return '';
+  const evs = evsAll.filter(v=> !role || v.role===role);
+  const grp = emps.length > 1;
+  const heads = ['الشهر', ...(role ? [`عدد مرات التقييم (${esc(role)})`] : roles.map(r=>esc(r))), ...(role ? [] : ['الإجمالي']), 'عدد الأسابيع', ...(grp ? ['موظفون تم تقييمهم','التغطية','متوسط المرات لكل موظف'] : [])];
+  const row = (label, list) => {
+    const byRole = roles.map(r=> list.filter(v=>v.role===r).length);
+    const total = list.length;
+    const weeks = new Set(list.map(v=>v.weekStart)).size;
+    const cells = role ? [total] : [...byRole, total];
+    const g = grp ? (()=>{ const n = new Set(list.map(v=>v.employeeId)).size; return [n, emps.length ? fmt(n/emps.length*100,0)+'%' : '—', n ? fmt(total/n,1) : '—']; })() : [];
+    return [label, ...cells.map(c=>`<b>${c}</b>`), weeks, ...g];
+  };
+  const rows = months.map(mk=> row(monthLabel(mk), evs.filter(v=>monthKeyFromDate(v.weekStart)===mk)));
+  rows.push(row('<b>الإجمالي</b>', evs));
+  let html = H.table(heads, rows);
+  if(grp && showMatrix){
+    const withEv = emps.filter(e=> (ctx.evByEmp[e.id]||[]).length).sort((a,b)=> (a.name||'').localeCompare(b.name||'','ar'));
+    const mrows = withEv.map(e=>{
+      const l = (ctx.evByEmp[e.id]||[]).filter(v=> !role || v.role===role);
+      const c = months.map(mk=> l.filter(v=>monthKeyFromDate(v.weekStart)===mk).length);
+      return [esc(e.name), `<span class="code-chip">${esc(e.code||'—')}</span>`, ...c.map(x=> x ? `<b>${x}</b>` : '<span style="color:#b5ad9f">0</span>'), `<b>${l.length}</b>`];
+    });
+    html += `<h1 class="page-title" style="font-size:14px;margin:14px 0 6px;">كل موظف: كم مرة تم تقييمه شهريًا</h1>` + H.table(['الموظف','الكود', ...months.map(monthLabel), 'الإجمالي'], mrows);
+  }
+  return H.card(`عدد مرات التقييم شهريًا — ${role ? esc(role) : 'كل الجهات'}`, html, 'الشهر محسوب بحسب تاريخ بداية الأسبوع المُقيَّم. غيّر «صفة المقيّم» من الأعلى لعرض جهة محددة.');
+}
+
 /* ================= EMPLOYEE ================= */
 function renderEmployeeDetail(emp, host){
   const ctx = makeCtx();
@@ -2451,6 +2485,7 @@ function renderEmployeeDetail(emp, host){
       ${H.chart('dE6','المتوسط الشهري','الموظف مقابل متوسط الفرع ومتوسط الشركة')}
       ${notesA.top.length ? H.chart('dE7','الكلمات الأكثر تكرارًا في الملاحظات','تحليل نصي لملاحظات المقيّمين') : H.chart('dE7','توزيع الدرجات الفردية','عدد التقييمات في كل فئة درجات')}
     </div>
+    ${evalFreqCard([emp], ctx)}
     ${H.card('الإحصاء الوصفي', H.table(['المؤشر','القيمة','الدلالة'], statRows) + GLOSSARY)}
 
     <div class="an-section-title">② التحليل الكيفي</div>
@@ -2676,6 +2711,7 @@ function renderGroupDetail(opt, host){
       ${notesA.top.length ? H.chart('dG9','الكلمات الأكثر تكرارًا في الملاحظات','تحليل نصي لملاحظات المقيّمين') : ''}
       ${notesA.notes.length ? H.chart('dG10','نبرة الملاحظات','تصنيف آلي للملاحظات حسب الكلمات الدالة') : ''}
     </div>
+    ${evalFreqCard(opt.emps, ctx, opt.kind!=='company')}
     ${H.card('الإحصاء الوصفي', H.table(['المؤشر','القيمة','الدلالة'], statRows) + GLOSSARY)}
 
     <div class="an-section-title">② التحليل الكيفي</div>
@@ -2803,6 +2839,7 @@ function renderGroupDetail(opt, host){
   }
 }
 
+document.getElementById('detailRoleSel').addEventListener('change', renderDetailAnalysis);
 document.getElementById('detailRegionSel').addEventListener('change', (e)=>{ const sb = document.getElementById('detailBranchSel'); sb.value=''; document.getElementById('detailSearch').value = e.target.value; renderDetailAnalysis(); });
 document.getElementById('detailBranchSel').addEventListener('change', (e)=>{ if(e.target.value){ document.getElementById('detailSearch').value = e.target.value; renderDetailAnalysis(); } });
 document.getElementById('detailCompanyBtn').addEventListener('click', ()=>{ document.getElementById('detailSearch').value = 'الكل'; document.getElementById('detailBranchSel').value=''; document.getElementById('detailRegionSel').value=''; renderDetailAnalysis(); });
