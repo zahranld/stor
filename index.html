@@ -699,6 +699,7 @@
         <div class="field"><label>أو اختر فرع</label><select id="detailBranchSel"><option value="">— اختر فرع —</option></select></div>
         <button class="btn btn-outline" id="detailCompanyBtn" type="button">📊 تحليل شامل لكل الفروع</button>
       </div>
+      <div id="detailRegionNote" class="page-sub" style="margin:10px 0 0;font-size:12px;"></div>
     </div>
 
     <div id="detailResultHost">
@@ -2240,12 +2241,12 @@ document.getElementById('detailSearch').addEventListener('input', renderDetailAn
 /* ---- regions (المناطق) for detailed analysis ---- */
 const REGIONS = {
   'القاهرة': ['زايد','بريفادو','التجمع الخامس','فام بام'],
-  'الإسكندرية': ['سموحة','شارع سوريا','الفراعنة','كفر عبده','العجمي','المعمورة','زيزينيا']
+  'الإسكندرية': ['سموحة','سوريا','الفراعنة','كفر عبده','العجمي','المعمورة','زيزينيا']
 };
 function branchRegion(b){
   const nb = normName(b);
   for(const [r, list] of Object.entries(REGIONS)){
-    if(list.some(x=>{ const nx = normName(x); return nb===nx || nb.includes(nx); })) return r;
+    if(list.some(x=> normName(x)===nb || (r==='الإسكندرية' && x==='سوريا' && nb===normName('شارع سوريا')))) return r;
   }
   return '';
 }
@@ -2263,6 +2264,8 @@ function renderDetailAnalysis(){
   const bsel = document.getElementById('detailBranchSel');
   if(bsel){ const keep = bsel.value; const regSel = document.getElementById('detailRegionSel'); const reg = regSel ? regSel.value : '';
     bsel.innerHTML = '<option value="">— اختر فرع —</option>' + (reg ? regionBranches(reg) : getBranches()).map(b=>`<option>${esc(b)}</option>`).join(''); bsel.value = keep; }
+  const rn = document.getElementById('detailRegionNote');
+  if(rn){ const un = getBranches().filter(b=>!branchRegion(b)); rn.innerHTML = un.length ? `فروع غير مصنفة على منطقة (مش داخلة في القاهرة ولا الإسكندرية): <b>${un.map(esc).join('، ')}</b>` : ''; }
   const host = document.getElementById('detailResultHost');
   const q = (document.getElementById('detailSearch').value||'').trim();
   const warn = looksLikeCodeBranches() ? `<div class="card data-warn"><b>⚠ تنبيه في البيانات:</b> أغلب قيم «الفرع» في قاعدة الموظفين أرقام، يعني غالبًا عمود كود (زي «كود الفرع» أو «الرقم الوظيفي») اتقرى كفرع عند رفع الشيت. الحل: من تاب «قاعدة بيانات الموظفين» استخدم <b>«⟳ رفع شيت التحديث»</b> بنفس الشيت، وهيتصحح عمود الفرع تلقائيًا <b>من غير ما يأثر على التقييمات</b>.</div>` : '';
