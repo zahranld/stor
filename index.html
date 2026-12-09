@@ -2338,6 +2338,18 @@ function renderDetailAnalysis(){
   render(`<div class="card"><div class="empty-state"><b>مفيش نتيجة</b><span>تأكد من كود الموظف أو اسم الفرع أو اسم الموظف.</span></div></div>`);
 }
 
+/* ---- فلتر صفة المقيّم: بيحصر كل أرقام التحليل (متوسطات، اتجاه، ترتيب، رسوم) على تقييمات الجهة المختارة بس ---- */
+function withRoleFilter(host, fn){
+  const sel = document.getElementById('detailRoleSel'); const role = sel ? sel.value : '';
+  if(!role){ fn(); return; }
+  const orig = state.data.evaluations;
+  state.data.evaluations = orig.filter(v=>v.role===role);
+  try{ fn(); } finally{ state.data.evaluations = orig; }
+  host.insertAdjacentHTML('afterbegin', `<div class="card data-warn"><b>🔎 التحليل مفلتر على صفة المقيّم: «${esc(role)}»</b> — كل الأرقام والرسوم دي محسوبة من تقييمات هذه الجهة فقط. اختر «كل الجهات» من القائمة للرجوع للتحليل الكامل.</div>`);
+}
+function renderEmployeeDetail(emp, host){ withRoleFilter(host, ()=> _renderEmployeeDetail(emp, host)); }
+function renderGroupDetail(opt, host){ withRoleFilter(host, ()=> _renderGroupDetail(opt, host)); }
+
 /* ---- تكرار التقييم شهريًا حسب صفة المقيّم (موظف / فرع / منطقة / الشركة) ---- */
 function evalFreqCard(emps, ctx, showMatrix){
   const sel = document.getElementById('detailRoleSel'); const role = sel ? sel.value : '';
@@ -2372,7 +2384,7 @@ function evalFreqCard(emps, ctx, showMatrix){
 }
 
 /* ================= EMPLOYEE ================= */
-function renderEmployeeDetail(emp, host){
+function _renderEmployeeDetail(emp, host){
   const ctx = makeCtx();
   const p = employeeProfile(emp, ctx);
   if(!p.n){
@@ -2594,7 +2606,7 @@ function renderEmployeeDetail(emp, host){
 }
 
 /* ================= BRANCH / COMPANY ================= */
-function renderGroupDetail(opt, host){
+function _renderGroupDetail(opt, host){
   const ctx = makeCtx();
   const members = opt.emps.map(e=>employeeProfile(e, ctx)).filter(p=>p.n).sort((a,b)=>b.mean-a.mean);
   if(!members.length){
