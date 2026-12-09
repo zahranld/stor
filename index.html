@@ -434,6 +434,8 @@
 
 <div class="app">
 
+  <div id="overdueBanner" class="card data-warn no-print" style="display:none;"></div>
+
   <!-- ============ DASHBOARD ============ -->
   <section class="screen active" id="screen-dashboard">
     <h1 class="page-title">نظرة عامة</h1>
@@ -716,7 +718,7 @@
   <!-- ============ TOP 5 MONTHLY ============ -->
   <section class="screen" id="screen-top5">
     <h1 class="page-title">التوب 10 الشهري</h1>
-    <p class="page-sub">أفضل 10 موظفين بناءً على متوسط تقييماتهم الأسبوعية خلال الشهر المختار.</p>
+    <p class="page-sub">أفضل 10 موظفين بناءً على متوسط تقييماتهم الأسبوعية خلال الشهر المختار. <b>يدخل الترتيب فقط من تم تقييمه 3 أسابيع أو أكثر في الشهر</b>، عشان التقييم الواحد ما يكسبش على الأداء المستمر.</p>
     <div class="pdf-bar"><button class="btn btn-pdf" data-pdf="top5">⬇ تنزيل PDF</button></div>
 
     <div class="card">
@@ -726,8 +728,8 @@
       </div>
       <div id="top5Host"></div>
       <div id="top5EmptyState" class="empty-state" style="display:none;">
-        <b>مفيش تقييمات كفاية للشهر ده</b>
-        <span>ادخل تقييمات أسبوعية للموظفين من تاب "التقييم الأسبوعي" الأول.</span>
+        <b>مفيش موظفين استوفوا شرط التوب 10 للشهر ده</b>
+        <span>الشرط: تقييم 3 أسابيع على الأقل في الشهر. ادخل التقييمات الأسبوعية من تاب "التقييم الأسبوعي".</span>
       </div>
       <div class="btn-row" style="margin-top:14px;">
         <button class="btn btn-pdf" data-pdf="top5">⬇ تنزيل PDF</button>
@@ -970,6 +972,7 @@ document.querySelectorAll('.tab-btn').forEach(btn=>{
 function activateTab(tab){
   document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active', s.id === 'screen-'+tab));
+  renderOverdueBanner();
   if(tab === 'dashboard') renderDashboard();
   if(tab === 'employees') renderEmployees();
   if(tab === 'weekly') renderWeekly();
@@ -2845,6 +2848,7 @@ document.getElementById('detailBranchSel').addEventListener('change', (e)=>{ if(
 document.getElementById('detailCompanyBtn').addEventListener('click', ()=>{ document.getElementById('detailSearch').value = 'الكل'; document.getElementById('detailBranchSel').value=''; document.getElementById('detailRegionSel').value=''; renderDetailAnalysis(); });
 
 /* ================= TOP 5 MONTHLY ================= */
+const TOP_MIN_WEEKS = 3; // الحد الأدنى لعدد الأسابيع المُقيَّمة في الشهر لدخول التوب 10
 function computeTop5(monthKey, branchFilter){
   const byEmp = {};
   getWeeklyAverages()
@@ -2860,8 +2864,8 @@ function computeTop5(monthKey, branchFilter){
     const emp = state.data.employees.find(e=>e.id===empId);
     const avg = scores.reduce((a,b)=>a+b,0)/scores.length;
     return { employee: emp, avg, count: scores.length };
-  }).filter(r=>r.employee);
-  rows.sort((a,b)=> b.avg - a.avg);
+  }).filter(r=>r.employee && r.count >= TOP_MIN_WEEKS);
+  rows.sort((a,b)=> b.avg - a.avg || b.count - a.count);
   return rows.slice(0,10);
 }
 
@@ -3015,7 +3019,31 @@ document.querySelectorAll('[data-pdf]').forEach(b=> b.addEventListener('click', 
 if(window.__branchCleaned) setTimeout(()=> showToast(`تم تنظيف أسماء الفروع من الأرقام (${window.__branchCleaned} موظف) — التقييمات كما هي`), 800);
 
 /* ================= DASHBOARD ================= */
+/* ---- تحذير آخر الشهر: جهة تقييم مدخلتش تقييم من أكتر من أسبوعين ---- */
+const OVERDUE_DAYS = 14;
+function renderOverdueBanner(){
+  const el = document.getElementById('overdueBanner'); if(!el) return;
+  const now = new Date();
+  const lastDay = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+  const dayKey = now.toISOString().slice(0,10);
+  let dismissed = ''; try{ dismissed = sessionStorage.getItem('zahran_overdue_dismissed') || ''; }catch(e){}
+  if(now.getDate() < Math.min(30, lastDay) || dismissed === dayKey || !state.data.employees.length){ el.style.display = 'none'; return; }
+  const lateRoles = EVAL_ROLES.map(r=>{
+    const dates = state.data.evaluations.filter(v=>v.role===r).map(v=>evCreatedAt(v)).filter(Boolean).sort();
+    const last = dates.length ? dates[dates.length-1] : '';
+    const days = last ? Math.floor((now - new Date(last)) / 86400000) : null;
+    return { r, last, days };
+  }).filter(x=> x.days === null || x.days > OVERDUE_DAYS);
+  if(!lateRoles.length){ el.style.display = 'none'; return; }
+  const mine = (document.getElementById('roleSelect')||{}).value;
+  el.innerHTML = `<b>⚠ تنبيه نهاية الشهر — تقييمات متأخرة</b><br>الجهات دي ماسجّلتش أي تقييم من أكتر من أسبوعين، والشهر على وشك الانتهاء:<ul style="margin:6px 18px;">` +
+    lateRoles.map(x=>`<li><b>${esc(x.r)}</b>${x.r===mine?' <span style="color:#C62828">(دي صفتك الحالية)</span>':''} — ${x.days===null ? 'مفيش أي تقييم مسجّل' : `آخر تقييم من ${x.days} يوم`}</li>`).join('') +
+    `</ul><div>ادخل التقييمات المتأخرة من تاب «التقييم الأسبوعي» قبل ما الشهر يقفل، لأن التوب 10 بيحتاج 3 أسابيع مُقيَّمة على الأقل. <button type="button" class="btn btn-outline btn-sm" id="overdueDismiss">تم، افهم</button></div>`;
+  el.style.display = '';
+  document.getElementById('overdueDismiss').onclick = ()=>{ try{ sessionStorage.setItem('zahran_overdue_dismissed', dayKey); }catch(e){} el.style.display='none'; };
+}
 function renderDashboard(){
+  renderOverdueBanner();
   document.getElementById('statEmployees').textContent = state.data.employees.filter(isActive).length;
   const thisWeekCount = state.data.evaluations.filter(ev=>ev.weekStart === getWeekStart(new Date())).length;
   document.getElementById('statThisWeek').textContent = thisWeekCount;
