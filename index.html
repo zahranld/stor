@@ -700,6 +700,8 @@
         <div class="field"><label>المنطقة</label><select id="detailRegionSel"><option value="">كل المناطق</option><option value="القاهرة">القاهرة</option><option value="الإسكندرية">الإسكندرية</option></select></div>
         <div class="field"><label>أو اختر فرع</label><select id="detailBranchSel"><option value="">— اختر فرع —</option></select></div>
         <div class="field"><label>صفة المقيّم</label><select id="detailRoleSel"><option value="">كل الجهات</option><option>مشرف الكاشير</option><option>مدير الفرع</option><option>التدريب والتطوير</option><option>قطاع الأفراد والثقافة</option></select></div>
+        <div class="field"><label>من شهر</label><input type="month" id="detailFromMonth"></div>
+        <div class="field"><label>إلى شهر</label><input type="month" id="detailToMonth"></div>
         <button class="btn btn-outline" id="detailCompanyBtn" type="button">📊 تحليل شامل لكل الفروع</button>
       </div>
       <div id="detailRegionNote" class="page-sub" style="margin:10px 0 0;font-size:12px;"></div>
@@ -2340,12 +2342,22 @@ function renderDetailAnalysis(){
 
 /* ---- فلتر صفة المقيّم: بيحصر كل أرقام التحليل (متوسطات، اتجاه، ترتيب، رسوم) على تقييمات الجهة المختارة بس ---- */
 function withRoleFilter(host, fn){
-  const sel = document.getElementById('detailRoleSel'); const role = sel ? sel.value : '';
-  if(!role){ fn(); return; }
+  const role = (document.getElementById('detailRoleSel')||{}).value || '';
+  let from = (document.getElementById('detailFromMonth')||{}).value || '';
+  let to = (document.getElementById('detailToMonth')||{}).value || '';
+  if(from && to && from > to){ const t = from; from = to; to = t; }
+  if(!role && !from && !to){ fn(); return; }
   const orig = state.data.evaluations;
-  state.data.evaluations = orig.filter(v=>v.role===role);
+  state.data.evaluations = orig.filter(v=>{
+    if(role && v.role!==role) return false;
+    const m = monthKeyFromDate(v.weekStart);
+    return (!from || m >= from) && (!to || m <= to);
+  });
   try{ fn(); } finally{ state.data.evaluations = orig; }
-  host.insertAdjacentHTML('afterbegin', `<div class="card data-warn"><b>🔎 التحليل مفلتر على صفة المقيّم: «${esc(role)}»</b> — كل الأرقام والرسوم دي محسوبة من تقييمات هذه الجهة فقط. اختر «كل الجهات» من القائمة للرجوع للتحليل الكامل.</div>`);
+  const parts = [];
+  if(role) parts.push(`صفة المقيّم: «${esc(role)}»`);
+  if(from || to) parts.push(`الفترة: ${from ? monthLabel(from) : 'من البداية'} ← ${to ? monthLabel(to) : 'حتى الآن'}`);
+  host.insertAdjacentHTML('afterbegin', `<div class="card data-warn"><b>🔎 التحليل مفلتر — ${parts.join(' · ')}</b><br>كل الأرقام والرسوم دي محسوبة من التقييمات المطابقة للفلاتر دي فقط. امسح الفلاتر للرجوع للتحليل الكامل.</div>`);
 }
 function renderEmployeeDetail(emp, host){ withRoleFilter(host, ()=> _renderEmployeeDetail(emp, host)); }
 function renderGroupDetail(opt, host){ withRoleFilter(host, ()=> _renderGroupDetail(opt, host)); }
@@ -2855,9 +2867,11 @@ function _renderGroupDetail(opt, host){
 }
 
 document.getElementById('detailRoleSel').addEventListener('change', renderDetailAnalysis);
+document.getElementById('detailFromMonth').addEventListener('change', renderDetailAnalysis);
+document.getElementById('detailToMonth').addEventListener('change', renderDetailAnalysis);
 document.getElementById('detailRegionSel').addEventListener('change', (e)=>{ const sb = document.getElementById('detailBranchSel'); sb.value=''; document.getElementById('detailSearch').value = e.target.value; renderDetailAnalysis(); });
 document.getElementById('detailBranchSel').addEventListener('change', (e)=>{ if(e.target.value){ document.getElementById('detailSearch').value = e.target.value; renderDetailAnalysis(); } });
-document.getElementById('detailCompanyBtn').addEventListener('click', ()=>{ document.getElementById('detailSearch').value = 'الكل'; document.getElementById('detailBranchSel').value=''; document.getElementById('detailRegionSel').value=''; renderDetailAnalysis(); });
+document.getElementById('detailCompanyBtn').addEventListener('click', ()=>{ document.getElementById('detailSearch').value = 'الكل'; document.getElementById('detailBranchSel').value=''; document.getElementById('detailRegionSel').value=''; document.getElementById('detailRoleSel').value=''; document.getElementById('detailFromMonth').value=''; document.getElementById('detailToMonth').value=''; renderDetailAnalysis(); });
 
 /* ================= TOP 5 MONTHLY ================= */
 const TOP_MIN_WEEKS = 3; // الحد الأدنى لعدد الأسابيع المُقيَّمة في الشهر لدخول التوب 10
