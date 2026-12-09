@@ -695,6 +695,7 @@
     <div class="card no-print">
       <div class="detail-tools">
         <div class="field"><label>ابحث بالكود أو الفرع أو اسم الموظف</label><input type="text" id="detailSearch" placeholder="كود موظف (1234) أو فرع (سموحة) أو اسم موظف"></div>
+        <div class="field"><label>المنطقة</label><select id="detailRegionSel"><option value="">كل المناطق</option><option value="القاهرة">القاهرة</option><option value="الإسكندرية">الإسكندرية</option></select></div>
         <div class="field"><label>أو اختر فرع</label><select id="detailBranchSel"><option value="">— اختر فرع —</option></select></div>
         <button class="btn btn-outline" id="detailCompanyBtn" type="button">📊 تحليل شامل لكل الفروع</button>
       </div>
@@ -2236,6 +2237,19 @@ function keywordChart(key, id, top){
 /* ================= main router ================= */
 document.getElementById('detailSearch').addEventListener('input', renderDetailAnalysis);
 
+/* ---- regions (المناطق) for detailed analysis ---- */
+const REGIONS = {
+  'القاهرة': ['زايد','بريفادو','التجمع الخامس','فام بام'],
+  'الإسكندرية': ['سموحة','شارع سوريا','الفراعنة','كفر عبده','العجمي','المعمورة','زيزينيا']
+};
+function branchRegion(b){
+  const nb = normName(b);
+  for(const [r, list] of Object.entries(REGIONS)){
+    if(list.some(x=>{ const nx = normName(x); return nb===nx || nb.includes(nx); })) return r;
+  }
+  return '';
+}
+function regionBranches(r){ return getBranches().filter(b=>branchRegion(b)===r); }
 function isNumericLike(q){ return /^[\s\d٠-٩\-_/.#]+$/.test((q||'').toString().trim()); }
 function looksLikeCodeBranches(){
   const br = getBranches(); if(!br.length) return false;
@@ -2247,7 +2261,8 @@ function detailChoices(title, items){
 function renderDetailAnalysis(){
   Object.keys(state.charts).filter(k=>k.startsWith('detail')).forEach(destroyChart);
   const bsel = document.getElementById('detailBranchSel');
-  if(bsel){ const keep = bsel.value; bsel.innerHTML = '<option value="">— اختر فرع —</option>' + getBranches().map(b=>`<option>${esc(b)}</option>`).join(''); bsel.value = keep; }
+  if(bsel){ const keep = bsel.value; const regSel = document.getElementById('detailRegionSel'); const reg = regSel ? regSel.value : '';
+    bsel.innerHTML = '<option value="">— اختر فرع —</option>' + (reg ? regionBranches(reg) : getBranches()).map(b=>`<option>${esc(b)}</option>`).join(''); bsel.value = keep; }
   const host = document.getElementById('detailResultHost');
   const q = (document.getElementById('detailSearch').value||'').trim();
   const warn = looksLikeCodeBranches() ? `<div class="card data-warn"><b>⚠ تنبيه في البيانات:</b> أغلب قيم «الفرع» في قاعدة الموظفين أرقام، يعني غالبًا عمود كود (زي «كود الفرع» أو «الرقم الوظيفي») اتقرى كفرع عند رفع الشيت. الحل: من تاب «قاعدة بيانات الموظفين» استخدم <b>«⟳ رفع شيت التحديث»</b> بنفس الشيت، وهيتصحح عمود الفرع تلقائيًا <b>من غير ما يأثر على التقييمات</b>.</div>` : '';
@@ -2271,6 +2286,13 @@ function renderDetailAnalysis(){
 
   const cashiers = state.data.employees.filter(e=>isCashier(e.position));
   const withGroup = html => { const p = host.querySelector('.an-head'); if(warn && p) host.insertAdjacentHTML('afterbegin', warn); };
+  const regName = Object.keys(REGIONS).find(r=> normName(r)===normName(q));
+  if(regName){
+    const rb = regionBranches(regName);
+    const regEmps = cashiers.filter(e=> rb.includes(e.branch));
+    if(!rb.length){ render(`<div class="card"><div class="empty-state"><b>مفيش فروع مسجلة لمنطقة ${esc(regName)}</b><span>تأكد من أسماء الفروع في قاعدة بيانات الموظفين.</span></div></div>`); return; }
+    renderGroupDetail({ kind:'region', region: regName, title:`تحليل منطقة ${regName}`, emps: regEmps }, host); withGroup(); return;
+  }
   if(['الكل','كل الفروع','*','all'].includes(q.toLowerCase())){
     renderGroupDetail({ kind:'company', title:'تحليل شامل — كل الفروع', emps: cashiers }, host); withGroup(); return;
   }
@@ -2538,8 +2560,10 @@ function renderGroupDetail(opt, host){
     host.innerHTML = `<div class="card"><div class="empty-state"><b>${esc(opt.title)}</b><span>لسه مفيش تقييمات مسجلة للكاشير في النطاق ده.</span></div></div>`;
     return;
   }
-  const isCo = opt.kind === 'company';
-  const cashiers = state.data.employees.filter(e=>isCashier(e.position));
+  const isReg = opt.kind === 'region';
+  const isCo = opt.kind === 'company' || isReg;
+  const regBr = isReg ? regionBranches(opt.region) : null;
+  const cashiers = state.data.employees.filter(e=>isCashier(e.position) && (!isReg || regBr.includes(e.branch)));
   const ids = members.map(m=>m.emp.id);
   const series = groupWeeklySeries(ids, ctx);
   const wScores = series.map(s=>s.avg);
@@ -2578,7 +2602,7 @@ function renderGroupDetail(opt, host){
   }
 
   // ---- narrative ----
-  const scope = isCo ? 'كل الفروع' : `فرع ${esc(opt.branch)}`;
+  const scope = isReg ? `منطقة ${esc(opt.region)}` : isCo ? 'كل الفروع' : `فرع ${esc(opt.branch)}`;
   const paras = [];
   paras.push(`<b>نظرة عامة:</b> يبلغ متوسط أداء ${scope} <b>${fmt(gMean)}%</b> (مستوى «${band.label}») لعدد <b>${members.length}</b> كاشير مُقيَّم عبر <b>${series.length}</b> أسبوع و${allEvs.length} تقييم فردي. وسيط أداء الموظفين ${fmt(ST.median(means))}%، ونطاقه من ${fmt(Math.min(...means))}% إلى ${fmt(Math.max(...means))}%.`);
   paras.push(`<b>المسار الزمني:</b> أفضل أسبوع ${weekLabel(bestW.weekStart)} (${fmt(bestW.avg)}%) وأضعفه ${weekLabel(worstW.weekStart)} (${fmt(worstW.avg)}%). الاتجاه العام <b>${trend}</b> بمعدل ${reg.slope>=0?'+':''}${fmt(reg.slope,2)} نقطة أسبوعيًا (R² = ${fmt(reg.r2,2)}، قوة ${r2Label(reg.r2)}).`);
@@ -2776,8 +2800,9 @@ function renderGroupDetail(opt, host){
   }
 }
 
+document.getElementById('detailRegionSel').addEventListener('change', (e)=>{ const sb = document.getElementById('detailBranchSel'); sb.value=''; document.getElementById('detailSearch').value = e.target.value; renderDetailAnalysis(); });
 document.getElementById('detailBranchSel').addEventListener('change', (e)=>{ if(e.target.value){ document.getElementById('detailSearch').value = e.target.value; renderDetailAnalysis(); } });
-document.getElementById('detailCompanyBtn').addEventListener('click', ()=>{ document.getElementById('detailSearch').value = 'الكل'; document.getElementById('detailBranchSel').value=''; renderDetailAnalysis(); });
+document.getElementById('detailCompanyBtn').addEventListener('click', ()=>{ document.getElementById('detailSearch').value = 'الكل'; document.getElementById('detailBranchSel').value=''; document.getElementById('detailRegionSel').value=''; renderDetailAnalysis(); });
 
 /* ================= TOP 5 MONTHLY ================= */
 function computeTop5(monthKey, branchFilter){
