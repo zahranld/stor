@@ -398,16 +398,19 @@
   .badge.act-delete{background:var(--danger-bg); color:var(--danger);}
   .badge.act-restore{background:var(--c4-bg); color:var(--c4);}
 
-  /* ===== تجربة قالب Canva: "Website Launch Plan" — خلفية رمادي فاتح، عناوين سوداء عريضة، لمسات ماجنتا، أرقام كبيرة رفيعة ===== */
+  /* ===== شكل قالب Canva "Website Launch Plan" بألوان زهران ماركت: خلفية رمادي فاتح، عناوين سوداء عريضة، لمسات أحمر زهران + ذهبي، أرقام كبيرة رفيعة ===== */
   :root{
-    --accent:#F0128F; --accent-dark:#C70D76; --accent-bg:#FDE6F3;
-    --red:#F0128F; --red-dark:#C70D76; --ink:#111111;
+    --accent:#A11D2E; --accent-dark:#7E1523; --accent-bg:#F8E7E6;
+    --gold:#B8912F; --gold-bg:#FBF3DE;
+    --red:#A11D2E; --red-dark:#7E1523; --ink:#111111;
     --paper:#F3F3F1; --paper-2:#EAEAE7; --card:#FFFFFF; --line:#E1E1DD;
     --gray:#6F6F6B; --gray-bg:#EFEFEC;
     --shadow:none; --radius:18px;
+    --c1:#A11D2E; --c2:#B8912F; --c3:#111111; --c4:#A11D2E; --c5:#B8912F;
+    --c1-bg:#FFFFFF; --c2-bg:#FFFFFF; --c3-bg:#FFFFFF; --c4-bg:#FFFFFF; --c5-bg:#FFFFFF;
   }
   body{background:var(--paper); background-image:none;}
-  .topbar{background:var(--paper); color:var(--ink); box-shadow:none; border-bottom:1px solid var(--line);}
+  .topbar{background:var(--paper); color:var(--ink); box-shadow:none; border-top:4px solid var(--accent); border-image:none; border-bottom:1px solid var(--line);}
   .brand-text b{font-weight:900; letter-spacing:-.2px;} .brand-text span, .topbar-title span{opacity:.6;}
   .topbar .btn, .topbar button:not(.tab-btn){color:var(--ink);}
   .tabs{border-bottom:1px solid var(--line); max-width:none; padding:10px 16px 0; justify-content:center;}
@@ -417,18 +420,24 @@
   .card, .stat-card{border:none; box-shadow:none; border-radius:var(--radius);}
   h1.page-title{font-weight:900; font-size:30px; letter-spacing:-.5px; margin:26px 0 6px;}
   .card h1.page-title{font-size:16px; font-weight:800; letter-spacing:0;}
+  .card > h1.page-title:first-child::before, .card:nth-of-type(3n+2) > h1.page-title:first-child::before, .card:nth-of-type(3n) > h1.page-title:first-child::before{background:var(--accent);}
   p.page-sub{color:#55554f;}
-  label{color:var(--accent); font-size:11.5px; font-weight:800; letter-spacing:.3px; text-transform:uppercase;}
-  .stat-card{text-align:start; padding:22px 20px;}
+  label{color:var(--accent); font-size:11.5px; font-weight:800; letter-spacing:.3px;}
+  .stat-card{text-align:start; padding:22px 20px; background:#fff;} .stat-card::before{display:none;}
   .stat-card b{font-size:46px; font-weight:300; color:var(--accent); line-height:1.05; letter-spacing:-1px;}
+  .stat-grid .stat-card:nth-child(n){background:#fff;} .stat-grid .stat-card:nth-child(n)::before{display:none;} .stat-grid .stat-card:nth-child(n) b{color:var(--accent);}
   .stat-card span{color:var(--ink); font-weight:800; font-size:13px;}
   input[type=text], input[type=number], input[type=date], input[type=month], input[type=password], select, textarea{background:#fff; border-color:var(--line); border-radius:12px;}
   input:focus, select:focus, textarea:focus{border-color:var(--accent) !important; outline:none; box-shadow:0 0 0 3px var(--accent-bg);}
   .btn-primary{background:var(--ink); color:#fff;} .btn-primary:hover{background:var(--accent);}
   .btn-outline{border-color:var(--ink); color:var(--ink);} .btn-outline:hover{border-color:var(--accent); color:var(--accent);}
+  .btn-pdf{background:var(--ink);} .btn-gold{background:var(--gold);}
+  th{background:var(--paper-2); color:var(--ink);} .week-label{background:var(--gold-bg); color:#6b4d0e;}
   .an-section-title{color:var(--accent); font-weight:900; letter-spacing:.3px;}
   .code-chip{background:var(--accent-bg); color:var(--accent-dark);}
-  .stat-grid .stat-card:nth-child(n){background:#fff;} .stat-grid .stat-card:nth-child(n)::before{display:none;} .stat-grid .stat-card:nth-child(n) b{color:var(--accent);}
+  .rank-score{font-size:38px !important; font-weight:300 !important; color:var(--accent) !important; letter-spacing:-1px;}
+  .code-chip{background:var(--accent-bg) !important; color:var(--accent-dark) !important;}
+  .rank-card{border:none; border-radius:var(--radius); box-shadow:none; background:#fff;}
 </style>
 </head>
 <body>
@@ -2087,8 +2096,8 @@ function explainChartsTab(){
 }
 
 /* ================= DETAILED ANALYSIS (advanced: quantitative + qualitative + descriptive) ================= */
-const CLR = {red:'#0057B8', redBg:'rgba(0,87,184,.10)', gold:'#00A3E0', goldBg:'rgba(0,163,224,.18)', green:'#00A39A', greenBg:'rgba(0,163,154,.15)', amber:'#B9760E', gray:'#8A8378', blue:'#F28C28', blueBg:'rgba(242,140,40,.15)', purple:'#7B4FD6'};
-const ROLE_COLORS = ['#0057B8','#00A3E0','#00A39A','#F28C28'];
+const CLR = {red:'#A11D2E', redBg:'rgba(161,29,46,.10)', gold:'#B8912F', goldBg:'rgba(184,145,47,.20)', green:'#1E7A4C', greenBg:'rgba(30,122,76,.15)', amber:'#B9760E', gray:'#8A8378', blue:'#211D1D', blueBg:'rgba(33,29,29,.10)', purple:'#6F6F6B'};
+const ROLE_COLORS = ['#A11D2E','#B8912F','#1E7A4C','#211D1D'];
 const TARGET = 75;
 
 function scoreBand(pct){
