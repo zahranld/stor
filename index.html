@@ -2049,7 +2049,7 @@ function renderCharts(){
     type: 'line',
     data: {
       labels: trend.weeks.map(w => weekLabel(w).replace('أسبوع ','')),
-      datasets: [{ label:'متوسط الدرجة', data: trend.avgs, borderColor:'#0057B8', backgroundColor:'rgba(0,87,184,.12)', fill:true, tension:.25, pointRadius:3 }]
+      datasets: [{ label:'متوسط الدرجة', data: trend.avgs, borderColor:'#A11D2E', backgroundColor:'rgba(161,29,46,.10)', fill:true, tension:.25, pointRadius:3 }]
     },
     options: { responsive:true, maintainAspectRatio:false, scales:{ y:{ min:0, max:100 } }, plugins:{ legend:{ display:false } } }
   });
@@ -2058,7 +2058,7 @@ function renderCharts(){
   destroyChart('branch');
   state.charts.branch = new Chart(document.getElementById('branchChart'), {
     type:'bar',
-    data:{ labels: br.branches, datasets:[{ label:'متوسط الدرجة', data: br.avgs, backgroundColor:'#00A3E0' }] },
+    data:{ labels: br.branches, datasets:[{ label:'متوسط الدرجة', data: br.avgs, backgroundColor:'#B8912F' }] },
     options:{ responsive:true, maintainAspectRatio:false, scales:{ y:{ min:0, max:100 } }, plugins:{ legend:{ display:false } } }
   });
 
@@ -2227,8 +2227,8 @@ function percentileLabel(p){ return p>=90 ? 'ضمن أعلى 10%' : p>=75 ? 'ا�
 function quadrantOf(p){
   const hi = p.mean>=TARGET, stable = p.sd<=8;
   if(hi && stable) return {key:'star', label:'نجوم مستقرون', color:'#00A39A'};
-  if(hi) return {key:'volatile', label:'أداء عالٍ متذبذب', color:'#00A3E0'};
-  if(stable) return {key:'develop', label:'أداء منخفض ثابت', color:'#F28C28'};
+  if(hi) return {key:'volatile', label:'أداء عالٍ متذبذب', color:'#B8912F'};
+  if(stable) return {key:'develop', label:'أداء منخفض ثابت', color:'#B9760E'};
   return {key:'priority', label:'أولوية تدخل', color:'#C62828'};
 }
 
@@ -2805,7 +2805,7 @@ function _renderGroupDetail(opt, host){
 
   mkChart('detailG2','dG2',{ type:'bar', data:{ labels: members.map(m=>`${m.emp.name} (${m.emp.code||'—'})`), datasets:[{ label:'متوسط الدرجة', data: members.map(m=>+m.mean.toFixed(1)), backgroundColor: members.map(m=>bandColor(m.mean)), borderRadius:5 }] }, options:{ indexAxis:'y', plugins:{legend:{display:false}}, scales:{ x:yPct, y:{ ticks:{ font:{ size:11 } } } } } });
 
-  const qDefs = [['star','نجوم مستقرون','#00A39A'],['volatile','أداء عالٍ متذبذب','#00A3E0'],['develop','أداء منخفض ثابت','#F28C28'],['priority','أولوية تدخل','#C62828']];
+  const qDefs = [['star','نجوم مستقرون','#00A39A'],['volatile','أداء عالٍ متذبذب','#B8912F'],['develop','أداء منخفض ثابت','#B9760E'],['priority','أولوية تدخل','#C62828']];
   const maxSd = Math.max(15, ...members.map(m=>m.sd)) + 2;
   mkChart('detailG3','dG3',{ type:'scatter', data:{ datasets: [
     ...qDefs.map(([k,l,c])=>({ label:`${l} (${quads[k].length})`, data: quads[k].map(m=>({ x:+m.mean.toFixed(1), y:+m.sd.toFixed(1), name:m.emp.name, code:m.emp.code })), backgroundColor:c, pointRadius:6, pointHoverRadius:8 })),
